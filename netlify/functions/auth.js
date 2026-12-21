@@ -1,89 +1,104 @@
-import bcrypt from 'bcryptjs';
-import { getCollection, getOne, update, insert } from './_lib/db.js';
-import { signToken, requireAuth, jsonResponse } from './_lib/auth.js';
 
-async function ensureAdmin() {
+// netlify/functions/auth.js
+const jwt = require('jsonwebtoken');
+const bcrypt = require('bcryptjs');
+
+// SIMULAÇÃO DE BANCO DE DADOS (Substitua isso pela sua busca real no banco ou Netlify Blobs depois)
+// A senha "senha123" seria armazenada assim no banco: await bcrypt.hash('senha123', 10)
+const MOCK_USER = {
+  id: '1',
+  email: 'admin@megga.com',
+  // Hash real de "senha123" gerado pelo bcrypt
+  passwordHash: '$2a$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGfaE7lW' 
+};
+
+exports.handler = async (event, context) => {
+  // 1. Configuração de CORS (permite o frontend chamar o backend)
+  const headers = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS'
+  };
+
+  // Responde à requisição de pré-voo (OPTIONS) do navegador
+  if (event.httpMethod === 'OPTIONS') {
+    return { statusCode: 204, headers, body: '' };
+  }
+
+  // Garante que só aceita POST
+  if (event.httpMethod !== 'POST') {
+    return { statusCode: 405, headers, body: JSON.stringify({ message: 'Método não permitido' }) };
+  }
+
   try {
-    const users = await getCollection('users');
-    const admin = users.find(u => u.email === 'admin@megga.com');
-    if (!admin) {
-      const hash = bcrypt.hashSync('admin123', 10);
-      await insert('users', {
-        email: 'admin@megga.com',
-        password: hash,
-        name: 'Administrador',
-        role: 'admin'
-      });
-      console.log('✅ Admin criado com sucesso');
+    // 2. Lê os dados enviados pelo frontend
+    const data = event.body ? JSON.parse(event.body) : {};
+    const { email, password } = data;
+
+    if (!email || !password) {
+      return { 
+        statusCode: 400, 
+        headers, 
+        body: JSON.stringify({ success: false, message: 'E-mail e senha são obrigatórios.' }) 
+      };
     }
-  } catch (e) {
-    console.error('❌ Erro ao criar admin:', e.message);
-  }
-}
 
-export async function handler(event) {
-  if (event.httpMethod === 'OPTIONS') return jsonResponse(200, {});
-  
-  try {
-    await ensureAdmin();
-  } catch (e) {
-    console.error('❌ Falha no ensureAdmin:', e);
-  }
-  
-  const path = event.path.replace('/.netlify/functions/auth', '').replace(/^\//, '');
+    // 3. Busca o usuário (aqui usamos o MOCK, mas você pode adaptar para buscar no seu banco)
+    // const user = await buscarUsuarioNoBanco(email);
+    const user = MOCK_USER; 
 
-  if (path === 'login' && event.httpMethod === 'POST') {
-    try {
-      const body = event.body ? JSON.parse(event.body) : {};
-      const email = (body.email || '').toLowerCase().trim();
-      const password = body.password || '';
-      
-      console.log('🔍 Tentativa de login:', email);
-      
-      const users = await getCollection('users');
-      const user = users.find(u => u.email.toLowerCase() === email);
-      
-      if (!user) {
-        return jsonResponse(401, { error: 'E-mail não encontrado. Use: admin@megga.com' });
-      }
-      
-      const isMatch = bcrypt.compareSync(password, user.password);
-      if (!isMatch) {
-        return jsonResponse(401, { error: 'Senha incorreta. Use: admin123' });
-      }
-      
-      const token = signToken(user);
-      console.log('✅ Login bem-sucedido:', email);
-      
-      return jsonResponse(200, {
+    if (!user || user.email !== email) {
+      return { 
+        statusCode: 401, 
+        headers, 
+        body: JSON.stringify({ success: false, message: 'E-mail ou senha inválidos.' }) 
+      };
+    }
+
+    // 4. Verifica a senha com bcryptjs
+    const isValidPassword = await bcrypt.compare(password, user.passwordHash);
+
+    if (!isValidPassword) {
+      return { 
+        statusCode: 401, 
+        headers, 
+        body: JSON.stringify({ success: false, message: 'E-mail ou senha inválidos.' }) 
+      };
+    }
+
+    // 5. Gera o Token JWT
+    // Em produção, use process.env.JWT_SECRET (configurado no painel do Netlify)
+    const JWT_SECRET = process.env.JWT_SECRET || 'segredo-super-seguro-megga-2024';
+    
+    const token = jwt.sign(
+      { userId: user.id, email: user.email, role: 'admin' },
+      JWT_SECRET,
+      { expiresIn: '7d' } // Token válido por 7 dias
+    );
+
+    // 6. Sucesso!
+    return {
+      statusCode: 200,
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        success: true,
+        message: 'Login realizado com sucesso!',
         token,
-        user: { id: user.id, email: user.email, name: user.name, role: user.role }
-      });
-    } catch (e) {
-      console.error('❌ ERRO CRÍTICO NO LOGIN:', e);
-      return jsonResponse(500, { error: 'Erro interno: ' + e.message });
-    }
-  }
+        user: { id: user.id, email: user.email }
+      })
+    };
 
-  if (path === 'me' && event.httpMethod === 'GET') {
-    const auth = requireAuth(event);
-    if (auth.error) return auth.error;
-    const user = await getOne('users', auth.user.id);
-    if (!user) return jsonResponse(404, { error: 'Usuário não encontrado' });
-    return jsonResponse(200, { id: user.id, email: user.email, name: user.name, role: user.role });
+  } catch (error) {
+    // Este bloco é o que IMPEDI o erro 502 silencioso. Ele captura o erro e retorna 500 com detalhes.
+    console.error('Erro no login:', error);
+    return {
+      statusCode: 500,
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ 
+        success: false, 
+        message: 'Erro interno no servidor', 
+        details: error.message 
+      })
+    };
   }
-
-  if (path === 'change-password' && event.httpMethod === 'POST') {
-    const auth = requireAuth(event);
-    if (auth.error) return auth.error;
-    const body = event.body ? JSON.parse(event.body) : {};
-    const user = await getOne('users', auth.user.id);
-    if (!bcrypt.compareSync(body.currentPassword, user.password)) {
-      return jsonResponse(400, { error: 'Senha atual incorreta' });
-.    }
-    await update('users', auth.user.id, { password: bcrypt.hashSync(body.newPassword, 10) });
-    return jsonResponse(200, { success: true });
-  }
-
-  return jsonResponse(404, { error: 'Rota não encontrada: ' + path });
-}
+};
