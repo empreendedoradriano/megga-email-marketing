@@ -36,7 +36,7 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
   const errorEl = document.getElementById('login-error');
   errorEl.textContent = '';
   try {
-    const data = await api('/api/auth/login', {
+    const data = await api('https://megga-email-market.netlify.app/.netlify/functions/auth', {
       method: 'POST',
       body: JSON.stringify({ email, password })
     });
