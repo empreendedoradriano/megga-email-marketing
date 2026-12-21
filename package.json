@@ -1,10 +1,11 @@
 {
   "name": "megga-email-marketing",
   "version": "1.0.0",
+  "description": "Sistema de email marketing",
   "dependencies": {
     "@netlify/blobs": "^8.0.0",
-    "@netlify/functions": "^2.4.0",
-    "jsonwebtoken": "^9.0.2",
-    "bcryptjs": "^2.4.3"
+    "@netlify/functions": "^2.8.0",
+    "bcryptjs": "^2.4.3",
+    "jsonwebtoken": "^9.0.2"
   }
 }
