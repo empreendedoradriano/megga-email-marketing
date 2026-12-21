@@ -4,15 +4,28 @@ const App = {
   currentPage: 'dashboard'
 };
 
+// --- FUNÇÃO API ATUALIZADA (CORRIGE O ERRO DE SESSÃO EXPIRADA) ---
 const api = async (url, options = {}) => {
   const headers = { 'Content-Type': 'application/json', ...options.headers };
   if (App.token) headers['Authorization'] = `Bearer ${App.token}`;
+  
   const response = await fetch(url, { ...options, headers });
-  if (response.status === 401) { logout(); throw new Error('Sessão expirada'); }
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || 'Erro na requisição');
+  
+  // Só desloga se já tiver um token e der erro 401
+  if (response.status === 401 && App.token) { 
+    logout(); 
+    throw new Error('Sessão expirada'); 
+  }
+  
+  // Mostra a mensagem real de erro que vem do backend
+  if (!response.ok) {
+    throw new Error(data.message || data.error || 'Erro na requisição');
+  }
+  
   return data;
 };
+// -----------------------------------------------------------------
 
 const toast = (message, type = 'info') => {
   const el = document.getElementById('toast');
@@ -35,18 +48,21 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
   const password = document.getElementById('login-password').value;
   const errorEl = document.getElementById('login-error');
   errorEl.textContent = '';
+  
   try {
+    // URL direta da função do Netlify
     const data = await api('https://megga-email-market.netlify.app/.netlify/functions/auth', {
       method: 'POST',
       body: JSON.stringify({ email, password })
     });
+    
     App.token = data.token;
     App.user = data.user;
     localStorage.setItem('megga_token', data.token);
     localStorage.setItem('megga_user', JSON.stringify(data.user));
     showApp();
   } catch (err) {
-    errorEl.textContent = err.message;
+    errorEl.textContent = err.message; // Agora vai mostrar "E-mail ou senha inválidos"
   }
 });
 
@@ -59,7 +75,7 @@ const logout = () => {
 const showApp = () => {
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('app').style.display = 'flex';
-  document.getElementById('user-name').textContent = App.user?.name || '';
+  document.getElementById('user-name').textContent = App.user?.name || App.user?.email || 'Usuário';
   navigate('dashboard');
 };
 
