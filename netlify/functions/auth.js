@@ -1,6 +1,5 @@
 // netlify/functions/auth.js
 const jwt = require('jsonwebtoken');
-const bcrypt = require('bcryptjs');
 
 exports.handler = async (event, context) => {
   const headers = {
@@ -19,41 +18,49 @@ exports.handler = async (event, context) => {
   }
 
   try {
+    console.log('=== INÍCIO DO LOGIN ===');
+    
     let data = {};
     try {
       data = event.body ? JSON.parse(event.body) : {};
     } catch (parseError) {
+      console.error('Erro ao parsear body:', parseError);
       return { statusCode: 400, headers, body: JSON.stringify({ message: 'Formato de dados inválido' }) };
     }
 
     const { email, password } = data;
+    
+    console.log('Email recebido:', email);
+    console.log('Senha recebida:', password);
 
     if (!email || !password) {
       return { statusCode: 400, headers, body: JSON.stringify({ message: 'E-mail e senha são obrigatórios' }) };
     }
 
-    // Usuário de teste - senha: senha123
-    // Hash gerado com: bcrypt.hashSync('senha123', 10)
-    const MOCK_USER = {
-      id: '1',
-      email: 'admin@megga.com',
-      passwordHash: bcrypt.hashSync('senha123', 10) // Hash gerado dinamicamente
-    };
+    // Usuário de teste - SEM bcrypt (apenas para debug)
+    const TEST_EMAIL = 'admin@megga.com';
+    const TEST_PASSWORD = 'senha123';
+    
+    console.log('Comparando com:', TEST_EMAIL, TEST_PASSWORD);
 
-    if (MOCK_USER.email !== email) {
+    // Compara email em lowercase para evitar problemas
+    if (email.toLowerCase().trim() !== TEST_EMAIL.toLowerCase().trim()) {
+      console.log('Email não bate!');
       return { statusCode: 401, headers, body: JSON.stringify({ message: 'E-mail ou senha inválidos' }) };
     }
 
-    const isValidPassword = bcrypt.compareSync(password, MOCK_USER.passwordHash);
-
-    if (!isValidPassword) {
+    // Compara senha diretamente (sem bcrypt)
+    if (password !== TEST_PASSWORD) {
+      console.log('Senha não bate!');
       return { statusCode: 401, headers, body: JSON.stringify({ message: 'E-mail ou senha inválidos' }) };
     }
+
+    console.log('Login bem-sucedido!');
 
     const JWT_SECRET = process.env.JWT_SECRET || 'segredo-super-seguro-megga-2024';
     
     const token = jwt.sign(
-      { userId: MOCK_USER.id, email: MOCK_USER.email, role: 'admin' },
+      { userId: '1', email: email, role: 'admin' },
       JWT_SECRET,
       { expiresIn: '7d' }
     );
@@ -65,7 +72,7 @@ exports.handler = async (event, context) => {
         success: true,
         message: 'Login realizado com sucesso',
         token,
-        user: { id: MOCK_USER.id, email: MOCK_USER.email }
+        user: { id: '1', email: email }
       })
     };
 
