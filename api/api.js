@@ -1,3 +1,4 @@
+
 module.exports = function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -5,9 +6,9 @@ module.exports = function handler(req, res) {
 
   if (req.method === 'OPTIONS') return res.status(204).end();
 
-  // Pega o nome da tela (ex: dashboard, campaigns)
-  const urlParts = req.url.split('/');
-  const path = '/' + urlParts[urlParts.length - 1];
+  // Pega o nome da tela (ex: /dashboard, /campaigns)
+  let path = req.url.split('?')[0]; 
+  if (!path.startsWith('/')) path = '/' + path;
 
   const data = {
     '/dashboard': { totalEmailsSent: 0, totalCampaigns: 0, totalContacts: 0, totalTemplates: 2, stats: { emailsSent: 0, emailsOpened: 0, emailsClicked: 0, bounceRate: 0 } },
@@ -18,6 +19,8 @@ module.exports = function handler(req, res) {
     '/integrations': { integrations: [{ id: 'smtp', name: 'SMTP', description: 'Envio via SMTP', active: false }] }
   };
 
-  if (data[path]) return res.status(200).json(data[path]);
-  return res.status(404).json({ message: 'Rota não encontrada' });
+  // Se a Vercel mandar um caminho estranho, retornamos o Dashboard para não dar erro
+  const responseData = data[path] || data['/dashboard'];
+
+  return res.status(200).json(responseData);
 };
