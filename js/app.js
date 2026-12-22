@@ -3,7 +3,6 @@ const App = { token: null, user: null, currentPage: 'dashboard' };
 const API_BASE = '/api/api';
 const AUTH_URL = '/api/auth';
 
-// Melhorar o Visual (Cores do Menu e Topo)
 const applyTheme = () => {
   const style = document.createElement('style');
   style.innerHTML = `
@@ -64,7 +63,7 @@ const logout = () => {
 };
 
 const showApp = () => {
-  applyTheme(); // Aplica o visual novo
+  applyTheme();
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('app').style.display = 'flex';
   document.getElementById('user-name').textContent = App.user?.name || App.user?.email || 'Usuário';
@@ -99,25 +98,23 @@ document.getElementById('modal').addEventListener('click', (e) => { if (e.target
 
 const formatNumber = (n) => Number(n || 0).toLocaleString('pt-BR');
 
-// 1. DASHBOARD REAL (Conta os contatos de verdade)
 const loadDashboard = async () => {
   const c = document.getElementById('content');
   c.innerHTML = '<p>Carregando...</p>';
   try {
     const data = await api(`${API_BASE}?endpoint=dashboard`);
     const contacts = JSON.parse(localStorage.getItem('megga_contacts') || '[]');
-    const realContacts = contacts.length;
+    const campaigns = JSON.parse(localStorage.getItem('megga_campaigns') || '[]');
     
     c.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px;">
-      <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Emails Enviados</h3><p style="font-size:32px;font-weight:bold;color:#3498db;">${formatNumber(data.totalEmailsSent)}</p></div>
-      <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Campanhas Ativas</h3><p style="font-size:32px;font-weight:bold;color:#2ecc71;">${formatNumber(data.totalCampaigns)}</p></div>
-      <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Contatos Salvos</h3><p style="font-size:32px;font-weight:bold;color:#e74c3c;">${formatNumber(realContacts)}</p></div>
-      <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Templates</h3><p style="font-size:32px;font-weight:bold;color:#f39c12;">${formatNumber(data.totalTemplates)}</p></div>
+      <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Emails Criados</h3><p style="font-size:32px;font-weight:bold;color:#3498db;">${formatNumber(JSON.parse(localStorage.getItem('megga_emails') || '[]').length)}</p></div>
+      <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Campanhas Ativas</h3><p style="font-size:32px;font-weight:bold;color:#2ecc71;">${formatNumber(campaigns.length)}</p></div>
+      <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Contatos Salvos</h3><p style="font-size:32px;font-weight:bold;color:#e74c3c;">${formatNumber(contacts.length)}</p></div>
+      <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Arquivos na Biblioteca</h3><p style="font-size:32px;font-weight:bold;color:#f39c12;">${formatNumber(JSON.parse(localStorage.getItem('megga_uploads') || '[]').length)}</p></div>
     </div>`;
   } catch (err) { c.innerHTML = `<p style="color:red;">Erro: ${err.message}</p>`; }
 };
 
-// 2. CAMPANHAS FUNCIONANDO
 const loadCampaigns = () => {
   const c = document.getElementById('content');
   let campaigns = JSON.parse(localStorage.getItem('megga_campaigns') || '[]');
@@ -155,7 +152,6 @@ window.addCampaign = () => {
   const name = document.getElementById('camp-name').value.trim();
   const date = document.getElementById('camp-date').value;
   if(!name || !date) return alert('Por favor, preencha o nome e a data.');
-  
   let campaigns = JSON.parse(localStorage.getItem('megga_campaigns') || '[]');
   campaigns.push({ name, date });
   localStorage.setItem('megga_campaigns', JSON.stringify(campaigns));
@@ -170,7 +166,61 @@ window.deleteCampaign = (index) => {
   loadCampaigns();
 };
 
-const loadEditor = () => { document.getElementById('content').innerHTML = `<div style="background:white;padding:20px;border-radius:8px;"><h2>Criar E-mail</h2><p style="color:#666;">Editor em desenvolvimento.</p></div>`; };
+// 📧 EDITOR DE E-MAIL FUNCIONANDO
+const loadEditor = () => {
+  const c = document.getElementById('content');
+  let emails = JSON.parse(localStorage.getItem('megga_emails') || '[]');
+  
+  let rows = emails.map((email, index) => `
+    <tr>
+      <td style="padding:15px;border-bottom:1px solid #eee;"><strong>${email.subject}</strong></td>
+      <td style="padding:15px;border-bottom:1px solid #eee;">${email.content.substring(0, 50)}${email.content.length > 50 ? '...' : ''}</td>
+      <td style="padding:15px;border-bottom:1px solid #eee;">${email.date}</td>
+      <td style="padding:15px;border-bottom:1px solid #eee;">
+        <button onclick="deleteEmail(${index})" style="background:#e74c3c;color:white;border:none;padding:8px 15px;border-radius:4px;cursor:pointer;">Excluir</button>
+      </td>
+    </tr>
+  `).join('');
+
+  if(emails.length === 0) rows = '<tr><td colspan="4" style="padding:20px;text-align:center;color:#666;">Nenhum e-mail criado ainda.</td></tr>';
+
+  c.innerHTML = `
+    <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
+      <h2 style="margin-bottom:20px;">Criar Novo E-mail</h2>
+      <div style="display:flex;flex-direction:column;gap:15px;margin-bottom:30px;">
+        <input id="email-subject" placeholder="Assunto do E-mail" style="padding:12px;border:1px solid #ddd;border-radius:4px;">
+        <textarea id="email-content" placeholder="Conteúdo do E-mail" rows="6" style="padding:12px;border:1px solid #ddd;border-radius:4px;font-family:inherit;resize:vertical;"></textarea>
+        <button onclick="saveEmail()" style="padding:12px 25px;background:#2ecc71;color:white;border:none;border-radius:4px;cursor:pointer;font-weight:bold;align-self:flex-start;">Salvar E-mail</button>
+      </div>
+      <h3 style="margin-bottom:15px;">E-mails Salvos</h3>
+      <table style="width:100%;border-collapse:collapse;">
+        <thead><tr style="text-align:left;background:#f8f9fa;"><th style="padding:15px;">Assunto</th><th style="padding:15px;">Conteúdo</th><th style="padding:15px;">Data</th><th style="padding:15px;">Ação</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+};
+
+window.saveEmail = () => {
+  const subject = document.getElementById('email-subject').value.trim();
+  const content = document.getElementById('email-content').value.trim();
+  if(!subject || !content) return alert('Por favor, preencha o assunto e o conteúdo.');
+  
+  let emails = JSON.parse(localStorage.getItem('megga_emails') || '[]');
+  emails.push({ subject, content, date: new Date().toLocaleDateString('pt-BR') });
+  localStorage.setItem('megga_emails', JSON.stringify(emails));
+  loadEditor();
+  toast('E-mail salvo com sucesso!', 'success');
+};
+
+window.deleteEmail = (index) => {
+  if(!confirm('Tem certeza que deseja excluir este e-mail?')) return;
+  let emails = JSON.parse(localStorage.getItem('megga_emails') || '[]');
+  emails.splice(index, 1);
+  localStorage.setItem('megga_emails', JSON.stringify(emails));
+  loadEditor();
+  toast('E-mail excluído!', 'info');
+};
 
 const loadTemplates = async () => {
   const c = document.getElementById('content');
@@ -218,7 +268,6 @@ window.addContact = () => {
   const name = document.getElementById('contact-name').value.trim();
   const email = document.getElementById('contact-email').value.trim();
   if(!name || !email) return alert('Por favor, preencha o nome e o e-mail.');
-  
   let contacts = JSON.parse(localStorage.getItem('megga_contacts') || '[]');
   contacts.push({ name, email });
   localStorage.setItem('megga_contacts', JSON.stringify(contacts));
@@ -247,7 +296,69 @@ const loadReports = async () => {
   } catch (err) { c.innerHTML = `<p style="color:red;">Erro: ${err.message}</p>`; }
 };
 
-const loadUploads = () => { document.getElementById('content').innerHTML = `<div style="background:white;padding:20px;border-radius:8px;"><h2>Biblioteca</h2><p style="color:#666;">Em desenvolvimento.</p></div>`; };
+// 📁 BIBLIOTECA DE ARQUIVOS FUNCIONANDO
+const loadUploads = () => {
+  const c = document.getElementById('content');
+  let uploads = JSON.parse(localStorage.getItem('megga_uploads') || '[]');
+  
+  let gallery = uploads.map((file, index) => `
+    <div style="background:white;padding:15px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);text-align:center;position:relative;">
+      <img src="${file.data}" alt="${file.name}" style="width:100%;height:150px;object-fit:cover;border-radius:4px;margin-bottom:10px;">
+      <p style="font-size:12px;color:#666;margin-bottom:10px;word-break:break-all;">${file.name}</p>
+      <button onclick="deleteUpload(${index})" style="background:#e74c3c;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">Excluir</button>
+    </div>
+  `).join('');
+
+  if(uploads.length === 0) gallery = '<p style="text-align:center;color:#666;grid-column:1/-1;padding:40px;">Nenhum arquivo na biblioteca. Faça seu primeiro upload!</p>';
+
+  c.innerHTML = `
+    <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
+      <h2 style="margin-bottom:20px;">Biblioteca de Arquivos</h2>
+      <div style="border:2px dashed #ddd;padding:30px;border-radius:8px;text-align:center;margin-bottom:30px;">
+        <p style="color:#666;margin-bottom:15px;">Selecione uma imagem para enviar</p>
+        <input type="file" id="file-input" accept="image/*" style="display:none;" onchange="handleFileUpload(event)">
+        <button onclick="document.getElementById('file-input').click()" style="padding:12px 25px;background:#3498db;color:white;border:none;border-radius:4px;cursor:pointer;font-weight:bold;">Escolher Imagem</button>
+        <p style="font-size:12px;color:#999;margin-top:10px;">Formatos: JPG, PNG, GIF (máx. 2MB)</p>
+      </div>
+      <h3 style="margin-bottom:15px;">Galeria (${uploads.length} arquivo${uploads.length !== 1 ? 's' : ''})</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:15px;">
+        ${gallery}
+      </div>
+    </div>
+  `;
+};
+
+window.handleFileUpload = (event) => {
+  const file = event.target.files[0];
+  if(!file) return;
+  
+  if(file.size > 2 * 1024 * 1024) {
+    return alert('Arquivo muito grande! O limite é 2MB.');
+  }
+  
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    let uploads = JSON.parse(localStorage.getItem('megga_uploads') || '[]');
+    uploads.push({
+      name: file.name,
+      data: e.target.result,
+      date: new Date().toLocaleDateString('pt-BR')
+    });
+    localStorage.setItem('megga_uploads', JSON.stringify(uploads));
+    loadUploads();
+    toast('Arquivo enviado com sucesso!', 'success');
+  };
+  reader.readAsDataURL(file);
+};
+
+window.deleteUpload = (index) => {
+  if(!confirm('Tem certeza que deseja excluir este arquivo?')) return;
+  let uploads = JSON.parse(localStorage.getItem('megga_uploads') || '[]');
+  uploads.splice(index, 1);
+  localStorage.setItem('megga_uploads', JSON.stringify(uploads));
+  loadUploads();
+  toast('Arquivo excluído!', 'info');
+};
 
 const loadIntegrations = async () => {
   const c = document.getElementById('content');
