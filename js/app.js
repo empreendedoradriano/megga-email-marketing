@@ -299,4 +299,4 @@ const loadSettings = () => {
   `;
 };
 
-if (App.token && App.user) showApp();
+// if (App.token && App.user) showApp();
