@@ -84,7 +84,6 @@ document.getElementById('modal').addEventListener('click', (e) => { if (e.target
 
 const formatNumber = (n) => Number(n || 0).toLocaleString('pt-BR');
 
-// Note que agora usamos ?endpoint= em vez de /
 const loadDashboard = async () => {
   const c = document.getElementById('content');
   c.innerHTML = '<p>Carregando...</p>';
@@ -123,16 +122,57 @@ const loadTemplates = async () => {
   } catch (err) { c.innerHTML = `<p style="color:red;">Erro: ${err.message}</p>`; }
 };
 
-const loadContacts = async () => {
+// NOVA TELA DE CONTATOS (Funcionando!)
+const loadContacts = () => {
   const c = document.getElementById('content');
-  c.innerHTML = '<p>Carregando...</p>';
-  try {
-    await api(`${API_BASE}?endpoint=contacts`);
-    c.innerHTML = `<div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
-      <h2>Contatos</h2><p style="color:#666;margin:20px 0;">Nenhum contato importado.</p>
-      <button onclick="toast('Em desenvolvimento','info')" style="padding:12px 24px;background:#3498db;color:white;border:none;border-radius:5px;cursor:pointer;">Importar Contatos</button>
-    </div>`;
-  } catch (err) { c.innerHTML = `<p style="color:red;">Erro: ${err.message}</p>`; }
+  let contacts = JSON.parse(localStorage.getItem('megga_contacts') || '[]');
+  
+  let rows = contacts.map((contact, index) => `
+    <tr>
+      <td style="padding:15px;border-bottom:1px solid #eee;">${contact.name}</td>
+      <td style="padding:15px;border-bottom:1px solid #eee;">${contact.email}</td>
+      <td style="padding:15px;border-bottom:1px solid #eee;">
+        <button onclick="deleteContact(${index})" style="background:#e74c3c;color:white;border:none;padding:8px 15px;border-radius:4px;cursor:pointer;">Excluir</button>
+      </td>
+    </tr>
+  `).join('');
+
+  if(contacts.length === 0) rows = '<tr><td colspan="3" style="padding:20px;text-align:center;color:#666;">Nenhum contato adicionado ainda.</td></tr>';
+
+  c.innerHTML = `
+    <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
+      <h2 style="margin-bottom:20px;">Gerenciar Contatos</h2>
+      <div style="display:flex;gap:10px;margin-bottom:30px;flex-wrap:wrap;">
+        <input id="contact-name" placeholder="Nome do contato" style="padding:12px;border:1px solid #ddd;border-radius:4px;flex:1;min-width:200px;">
+        <input id="contact-email" placeholder="E-mail" style="padding:12px;border:1px solid #ddd;border-radius:4px;flex:1;min-width:200px;">
+        <button onclick="addContact()" style="padding:12px 25px;background:#2ecc71;color:white;border:none;border-radius:4px;cursor:pointer;font-weight:bold;">Adicionar Contato</button>
+      </div>
+      <table style="width:100%;border-collapse:collapse;">
+        <thead><tr style="text-align:left;background:#f8f9fa;"><th style="padding:15px;">Nome</th><th style="padding:15px;">E-mail</th><th style="padding:15px;">Ação</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+};
+
+// Funções para Adicionar e Excluir (precisam estar no window para o HTML enxergar)
+window.addContact = () => {
+  const name = document.getElementById('contact-name').value.trim();
+  const email = document.getElementById('contact-email').value.trim();
+  if(!name || !email) return alert('Por favor, preencha o nome e o e-mail.');
+  
+  let contacts = JSON.parse(localStorage.getItem('megga_contacts') || '[]');
+  contacts.push({ name, email });
+  localStorage.setItem('megga_contacts', JSON.stringify(contacts));
+  loadContacts(); // Recarrega a tela
+};
+
+window.deleteContact = (index) => {
+  if(!confirm('Tem certeza que deseja excluir este contato?')) return;
+  let contacts = JSON.parse(localStorage.getItem('megga_contacts') || '[]');
+  contacts.splice(index, 1);
+  localStorage.setItem('megga_contacts', JSON.stringify(contacts));
+  loadContacts(); // Recarrega a tela
 };
 
 const loadReports = async () => {
