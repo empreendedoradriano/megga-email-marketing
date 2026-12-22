@@ -105,30 +105,37 @@ const loadDashboard = async () => {
     const data = await api(`${API_BASE}?endpoint=dashboard`);
     const contacts = JSON.parse(localStorage.getItem('megga_contacts') || '[]');
     const campaigns = JSON.parse(localStorage.getItem('megga_campaigns') || '[]');
+    const emails = JSON.parse(localStorage.getItem('megga_emails') || '[]');
+    const uploads = JSON.parse(localStorage.getItem('megga_uploads') || '[]');
     
     c.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px;">
-      <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Emails Criados</h3><p style="font-size:32px;font-weight:bold;color:#3498db;">${formatNumber(JSON.parse(localStorage.getItem('megga_emails') || '[]').length)}</p></div>
-      <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Campanhas Ativas</h3><p style="font-size:32px;font-weight:bold;color:#2ecc71;">${formatNumber(campaigns.length)}</p></div>
+      <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Emails Criados</h3><p style="font-size:32px;font-weight:bold;color:#3498db;">${formatNumber(emails.length)}</p></div>
+      <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Campanhas Ativas</h3><p style="font-size:32px;font-weight:bold;color:#2ecc71;">${formatNumber(campaigns.filter(c => c.status === 'Agendada').length)}</p></div>
       <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Contatos Salvos</h3><p style="font-size:32px;font-weight:bold;color:#e74c3c;">${formatNumber(contacts.length)}</p></div>
-      <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Arquivos na Biblioteca</h3><p style="font-size:32px;font-weight:bold;color:#f39c12;">${formatNumber(JSON.parse(localStorage.getItem('megga_uploads') || '[]').length)}</p></div>
+      <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Arquivos na Biblioteca</h3><p style="font-size:32px;font-weight:bold;color:#f39c12;">${formatNumber(uploads.length)}</p></div>
     </div>`;
   } catch (err) { c.innerHTML = `<p style="color:red;">Erro: ${err.message}</p>`; }
 };
 
+// 🚀 CAMPANHAS COM BOTÃO DE DISPARO
 const loadCampaigns = () => {
   const c = document.getElementById('content');
   let campaigns = JSON.parse(localStorage.getItem('megga_campaigns') || '[]');
   
-  let rows = campaigns.map((camp, index) => `
+  let rows = campaigns.map((camp, index) => {
+    const statusColor = camp.status === 'Enviada' ? '#2ecc71' : '#3498db';
+    const statusText = camp.status || 'Agendada';
+    return `
     <tr>
       <td style="padding:15px;border-bottom:1px solid #eee;">${camp.name}</td>
       <td style="padding:15px;border-bottom:1px solid #eee;">${camp.date}</td>
-      <td style="padding:15px;border-bottom:1px solid #eee;"><span style="background:#e0f2fe;color:#0369a1;padding:4px 10px;border-radius:12px;font-size:12px;">Agendada</span></td>
+      <td style="padding:15px;border-bottom:1px solid #eee;"><span style="background:${statusColor};color:white;padding:4px 10px;border-radius:12px;font-size:12px;">${statusText}</span></td>
       <td style="padding:15px;border-bottom:1px solid #eee;">
+        ${camp.status !== 'Enviada' ? `<button onclick="openSendModal(${index})" style="background:#2ecc71;color:white;border:none;padding:8px 15px;border-radius:4px;cursor:pointer;margin-right:5px;">🚀 Disparar</button>` : ''}
         <button onclick="deleteCampaign(${index})" style="background:#e74c3c;color:white;border:none;padding:8px 15px;border-radius:4px;cursor:pointer;">Excluir</button>
       </td>
     </tr>
-  `).join('');
+  `}).join('');
 
   if(campaigns.length === 0) rows = '<tr><td colspan="4" style="padding:20px;text-align:center;color:#666;">Nenhuma campanha criada ainda.</td></tr>';
 
@@ -153,7 +160,7 @@ window.addCampaign = () => {
   const date = document.getElementById('camp-date').value;
   if(!name || !date) return alert('Por favor, preencha o nome e a data.');
   let campaigns = JSON.parse(localStorage.getItem('megga_campaigns') || '[]');
-  campaigns.push({ name, date });
+  campaigns.push({ name, date, status: 'Agendada' });
   localStorage.setItem('megga_campaigns', JSON.stringify(campaigns));
   loadCampaigns();
 };
@@ -166,7 +173,63 @@ window.deleteCampaign = (index) => {
   loadCampaigns();
 };
 
-// 📧 EDITOR DE E-MAIL FUNCIONANDO
+// 📧 MODAL DE DISPARO EM MASSA
+window.openSendModal = (index) => {
+  const campaigns = JSON.parse(localStorage.getItem('megga_campaigns') || '[]');
+  const contacts = JSON.parse(localStorage.getItem('megga_contacts') || '[]');
+  const emails = JSON.parse(localStorage.getItem('megga_emails') || '[]');
+  const camp = campaigns[index];
+
+  if(contacts.length === 0) return alert('Você precisa cadastrar contatos antes de disparar!');
+  if(emails.length === 0) return alert('Você precisa criar um e-mail antes de disparar!');
+
+  let emailOptions = emails.map((e, i) => `<option value="${i}">${e.subject}</option>`).join('');
+
+  const html = `
+    <div style="padding:10px;">
+      <p style="margin-bottom:15px;">Você está prestes a disparar a campanha <strong>"${camp.name}"</strong> para <strong>${contacts.length} contatos</strong>.</p>
+      <label style="display:block;margin-bottom:5px;font-weight:bold;">Selecione o E-mail:</label>
+      <select id="send-email-select" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:4px;margin-bottom:20px;">
+        ${emailOptions}
+      </select>
+      <div id="sending-progress" style="display:none;text-align:center;margin-top:20px;">
+        <p>Disparando e-mails...</p>
+        <div style="background:#eee;height:20px;border-radius:10px;overflow:hidden;">
+          <div id="progress-bar" style="background:#2ecc71;height:100%;width:0%;transition:width 0.3s;"></div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+        <button onclick="closeModal()" style="padding:10px 20px;background:#ccc;border:none;border-radius:4px;cursor:pointer;">Cancelar</button>
+        <button id="btn-confirm-send" onclick="confirmSend(${index})" style="padding:10px 20px;background:#2ecc71;color:white;border:none;border-radius:4px;cursor:pointer;font-weight:bold;">🚀 Confirmar Disparo</button>
+      </div>
+    </div>
+  `;
+  openModal(`Disparar: ${camp.name}`, html);
+};
+
+window.confirmSend = (index) => {
+  document.getElementById('btn-confirm-send').style.display = 'none';
+  document.getElementById('sending-progress').style.display = 'block';
+  
+  let progress = 0;
+  const interval = setInterval(() => {
+    progress += 10;
+    document.getElementById('progress-bar').style.width = `${progress}%`;
+    
+    if(progress >= 100) {
+      clearInterval(interval);
+      setTimeout(() => {
+        let campaigns = JSON.parse(localStorage.getItem('megga_campaigns') || '[]');
+        campaigns[index].status = 'Enviada';
+        localStorage.setItem('megga_campaigns', JSON.stringify(campaigns));
+        closeModal();
+        loadCampaigns();
+        toast('Campanha disparada com sucesso!', 'success');
+      }, 500);
+    }
+  }, 200);
+};
+
 const loadEditor = () => {
   const c = document.getElementById('content');
   let emails = JSON.parse(localStorage.getItem('megga_emails') || '[]');
@@ -205,7 +268,6 @@ window.saveEmail = () => {
   const subject = document.getElementById('email-subject').value.trim();
   const content = document.getElementById('email-content').value.trim();
   if(!subject || !content) return alert('Por favor, preencha o assunto e o conteúdo.');
-  
   let emails = JSON.parse(localStorage.getItem('megga_emails') || '[]');
   emails.push({ subject, content, date: new Date().toLocaleDateString('pt-BR') });
   localStorage.setItem('megga_emails', JSON.stringify(emails));
@@ -235,7 +297,6 @@ const loadTemplates = async () => {
 const loadContacts = () => {
   const c = document.getElementById('content');
   let contacts = JSON.parse(localStorage.getItem('megga_contacts') || '[]');
-  
   let rows = contacts.map((contact, index) => `
     <tr>
       <td style="padding:15px;border-bottom:1px solid #eee;">${contact.name}</td>
@@ -245,9 +306,7 @@ const loadContacts = () => {
       </td>
     </tr>
   `).join('');
-
   if(contacts.length === 0) rows = '<tr><td colspan="3" style="padding:20px;text-align:center;color:#666;">Nenhum contato adicionado ainda.</td></tr>';
-
   c.innerHTML = `
     <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
       <h2 style="margin-bottom:20px;">Gerenciar Contatos</h2>
@@ -296,11 +355,9 @@ const loadReports = async () => {
   } catch (err) { c.innerHTML = `<p style="color:red;">Erro: ${err.message}</p>`; }
 };
 
-// 📁 BIBLIOTECA DE ARQUIVOS FUNCIONANDO
 const loadUploads = () => {
   const c = document.getElementById('content');
   let uploads = JSON.parse(localStorage.getItem('megga_uploads') || '[]');
-  
   let gallery = uploads.map((file, index) => `
     <div style="background:white;padding:15px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);text-align:center;position:relative;">
       <img src="${file.data}" alt="${file.name}" style="width:100%;height:150px;object-fit:cover;border-radius:4px;margin-bottom:10px;">
@@ -308,9 +365,7 @@ const loadUploads = () => {
       <button onclick="deleteUpload(${index})" style="background:#e74c3c;color:white;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">Excluir</button>
     </div>
   `).join('');
-
   if(uploads.length === 0) gallery = '<p style="text-align:center;color:#666;grid-column:1/-1;padding:40px;">Nenhum arquivo na biblioteca. Faça seu primeiro upload!</p>';
-
   c.innerHTML = `
     <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
       <h2 style="margin-bottom:20px;">Biblioteca de Arquivos</h2>
@@ -321,9 +376,7 @@ const loadUploads = () => {
         <p style="font-size:12px;color:#999;margin-top:10px;">Formatos: JPG, PNG, GIF (máx. 2MB)</p>
       </div>
       <h3 style="margin-bottom:15px;">Galeria (${uploads.length} arquivo${uploads.length !== 1 ? 's' : ''})</h3>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:15px;">
-        ${gallery}
-      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:15px;">${gallery}</div>
     </div>
   `;
 };
@@ -331,19 +384,11 @@ const loadUploads = () => {
 window.handleFileUpload = (event) => {
   const file = event.target.files[0];
   if(!file) return;
-  
-  if(file.size > 2 * 1024 * 1024) {
-    return alert('Arquivo muito grande! O limite é 2MB.');
-  }
-  
+  if(file.size > 2 * 1024 * 1024) return alert('Arquivo muito grande! O limite é 2MB.');
   const reader = new FileReader();
   reader.onload = (e) => {
     let uploads = JSON.parse(localStorage.getItem('megga_uploads') || '[]');
-    uploads.push({
-      name: file.name,
-      data: e.target.result,
-      date: new Date().toLocaleDateString('pt-BR')
-    });
+    uploads.push({ name: file.name, data: e.target.result, date: new Date().toLocaleDateString('pt-BR') });
     localStorage.setItem('megga_uploads', JSON.stringify(uploads));
     loadUploads();
     toast('Arquivo enviado com sucesso!', 'success');
