@@ -3,6 +3,20 @@ const App = { token: null, user: null, currentPage: 'dashboard' };
 const API_BASE = '/api/api';
 const AUTH_URL = '/api/auth';
 
+// Melhorar o Visual (Cores do Menu e Topo)
+const applyTheme = () => {
+  const style = document.createElement('style');
+  style.innerHTML = `
+    .sidebar { background: #1e1e2d !important; }
+    .nav-item { color: #a2a3b7 !important; }
+    .nav-item:hover, .nav-item.active { color: #ffffff !important; background: rgba(255,255,255,0.05) !important; }
+    .topbar { box-shadow: 0 2px 10px rgba(0,0,0,0.05) !important; }
+    button { transition: all 0.2s; }
+    button:hover { opacity: 0.9; transform: translateY(-1px); }
+  `;
+  document.head.appendChild(style);
+};
+
 const api = async (url, options = {}) => {
   const headers = { 'Content-Type': 'application/json', ...options.headers };
   if (App.token) headers['Authorization'] = `Bearer ${App.token}`;
@@ -50,6 +64,7 @@ const logout = () => {
 };
 
 const showApp = () => {
+  applyTheme(); // Aplica o visual novo
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('app').style.display = 'flex';
   document.getElementById('user-name').textContent = App.user?.name || App.user?.email || 'Usuário';
@@ -84,30 +99,75 @@ document.getElementById('modal').addEventListener('click', (e) => { if (e.target
 
 const formatNumber = (n) => Number(n || 0).toLocaleString('pt-BR');
 
+// 1. DASHBOARD REAL (Conta os contatos de verdade)
 const loadDashboard = async () => {
   const c = document.getElementById('content');
   c.innerHTML = '<p>Carregando...</p>';
   try {
     const data = await api(`${API_BASE}?endpoint=dashboard`);
+    const contacts = JSON.parse(localStorage.getItem('megga_contacts') || '[]');
+    const realContacts = contacts.length;
+    
     c.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px;">
       <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Emails Enviados</h3><p style="font-size:32px;font-weight:bold;color:#3498db;">${formatNumber(data.totalEmailsSent)}</p></div>
-      <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Campanhas</h3><p style="font-size:32px;font-weight:bold;color:#2ecc71;">${formatNumber(data.totalCampaigns)}</p></div>
-      <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Contatos</h3><p style="font-size:32px;font-weight:bold;color:#e74c3c;">${formatNumber(data.totalContacts)}</p></div>
+      <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Campanhas Ativas</h3><p style="font-size:32px;font-weight:bold;color:#2ecc71;">${formatNumber(data.totalCampaigns)}</p></div>
+      <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Contatos Salvos</h3><p style="font-size:32px;font-weight:bold;color:#e74c3c;">${formatNumber(realContacts)}</p></div>
       <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Templates</h3><p style="font-size:32px;font-weight:bold;color:#f39c12;">${formatNumber(data.totalTemplates)}</p></div>
     </div>`;
   } catch (err) { c.innerHTML = `<p style="color:red;">Erro: ${err.message}</p>`; }
 };
 
-const loadCampaigns = async () => {
+// 2. CAMPANHAS FUNCIONANDO
+const loadCampaigns = () => {
   const c = document.getElementById('content');
-  c.innerHTML = '<p>Carregando...</p>';
-  try {
-    await api(`${API_BASE}?endpoint=campaigns`);
-    c.innerHTML = `<div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
-      <h2>Minhas Campanhas</h2><p style="color:#666;margin:20px 0;">Você ainda não tem campanhas.</p>
-      <button onclick="toast('Em desenvolvimento','info')" style="padding:12px 24px;background:#3498db;color:white;border:none;border-radius:5px;cursor:pointer;">Criar Nova Campanha</button>
-    </div>`;
-  } catch (err) { c.innerHTML = `<p style="color:red;">Erro: ${err.message}</p>`; }
+  let campaigns = JSON.parse(localStorage.getItem('megga_campaigns') || '[]');
+  
+  let rows = campaigns.map((camp, index) => `
+    <tr>
+      <td style="padding:15px;border-bottom:1px solid #eee;">${camp.name}</td>
+      <td style="padding:15px;border-bottom:1px solid #eee;">${camp.date}</td>
+      <td style="padding:15px;border-bottom:1px solid #eee;"><span style="background:#e0f2fe;color:#0369a1;padding:4px 10px;border-radius:12px;font-size:12px;">Agendada</span></td>
+      <td style="padding:15px;border-bottom:1px solid #eee;">
+        <button onclick="deleteCampaign(${index})" style="background:#e74c3c;color:white;border:none;padding:8px 15px;border-radius:4px;cursor:pointer;">Excluir</button>
+      </td>
+    </tr>
+  `).join('');
+
+  if(campaigns.length === 0) rows = '<tr><td colspan="4" style="padding:20px;text-align:center;color:#666;">Nenhuma campanha criada ainda.</td></tr>';
+
+  c.innerHTML = `
+    <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
+      <h2 style="margin-bottom:20px;">Gerenciar Campanhas</h2>
+      <div style="display:flex;gap:10px;margin-bottom:30px;flex-wrap:wrap;">
+        <input id="camp-name" placeholder="Nome da Campanha" style="padding:12px;border:1px solid #ddd;border-radius:4px;flex:1;min-width:200px;">
+        <input id="camp-date" type="date" style="padding:12px;border:1px solid #ddd;border-radius:4px;flex:1;min-width:200px;">
+        <button onclick="addCampaign()" style="padding:12px 25px;background:#2ecc71;color:white;border:none;border-radius:4px;cursor:pointer;font-weight:bold;">Criar Campanha</button>
+      </div>
+      <table style="width:100%;border-collapse:collapse;">
+        <thead><tr style="text-align:left;background:#f8f9fa;"><th style="padding:15px;">Nome</th><th style="padding:15px;">Data</th><th style="padding:15px;">Status</th><th style="padding:15px;">Ação</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+};
+
+window.addCampaign = () => {
+  const name = document.getElementById('camp-name').value.trim();
+  const date = document.getElementById('camp-date').value;
+  if(!name || !date) return alert('Por favor, preencha o nome e a data.');
+  
+  let campaigns = JSON.parse(localStorage.getItem('megga_campaigns') || '[]');
+  campaigns.push({ name, date });
+  localStorage.setItem('megga_campaigns', JSON.stringify(campaigns));
+  loadCampaigns();
+};
+
+window.deleteCampaign = (index) => {
+  if(!confirm('Tem certeza que deseja excluir esta campanha?')) return;
+  let campaigns = JSON.parse(localStorage.getItem('megga_campaigns') || '[]');
+  campaigns.splice(index, 1);
+  localStorage.setItem('megga_campaigns', JSON.stringify(campaigns));
+  loadCampaigns();
 };
 
 const loadEditor = () => { document.getElementById('content').innerHTML = `<div style="background:white;padding:20px;border-radius:8px;"><h2>Criar E-mail</h2><p style="color:#666;">Editor em desenvolvimento.</p></div>`; };
@@ -122,7 +182,6 @@ const loadTemplates = async () => {
   } catch (err) { c.innerHTML = `<p style="color:red;">Erro: ${err.message}</p>`; }
 };
 
-// NOVA TELA DE CONTATOS (Funcionando!)
 const loadContacts = () => {
   const c = document.getElementById('content');
   let contacts = JSON.parse(localStorage.getItem('megga_contacts') || '[]');
@@ -155,7 +214,6 @@ const loadContacts = () => {
   `;
 };
 
-// Funções para Adicionar e Excluir (precisam estar no window para o HTML enxergar)
 window.addContact = () => {
   const name = document.getElementById('contact-name').value.trim();
   const email = document.getElementById('contact-email').value.trim();
@@ -164,7 +222,7 @@ window.addContact = () => {
   let contacts = JSON.parse(localStorage.getItem('megga_contacts') || '[]');
   contacts.push({ name, email });
   localStorage.setItem('megga_contacts', JSON.stringify(contacts));
-  loadContacts(); // Recarrega a tela
+  loadContacts();
 };
 
 window.deleteContact = (index) => {
@@ -172,7 +230,7 @@ window.deleteContact = (index) => {
   let contacts = JSON.parse(localStorage.getItem('megga_contacts') || '[]');
   contacts.splice(index, 1);
   localStorage.setItem('megga_contacts', JSON.stringify(contacts));
-  loadContacts(); // Recarrega a tela
+  loadContacts();
 };
 
 const loadReports = async () => {
