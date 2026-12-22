@@ -1,32 +1,31 @@
-import { getCollection, getOne, initDefaults } from './_lib/db.js';
-import { requireAuth, jsonResponse } from './_lib/auth.js';
+exports.handler = async (event, context) => {
+  const headers = {
+    'Access-Control-Allow-Origin': '*',
+    'Content-Type': 'application/json'
+  };
 
-export async function handler(event) {
-  if (event.httpMethod === 'OPTIONS') return jsonResponse(200, {});
-  await initDefaults();
-  const auth = requireAuth(event);
-  if (auth.error) return auth.error;
-  const path = event.path.replace('/.netlify/functions/reports', '').replace(/^\//, '');
+  try {
+    const reports = {
+      totalSent: 0,
+      totalOpened: 0,
+      totalClicked: 0,
+      totalBounced: 0,
+      openRate: 0,
+      clickRate: 0,
+      bounceRate: 0,
+      campaigns: []
+    };
 
-  if (path === 'dashboard') {
-    const contacts = await getCollection('contacts');
-    const campaigns = await getCollection('campaigns');
-    return jsonResponse(200, {
-      totalContacts: contacts.filter(c => !c.unsubscribed).length,
-      totalCampaigns: campaigns.length,
-      totalSent: campaigns.reduce((s, c) => s + (c.sent_count || 0), 0),
-      totalDelivered: campaigns.reduce((s, c) => s + (c.delivered_count || 0), 0),
-      totalOpened: campaigns.reduce((s, c) => s + (c.opened_count || 0), 0),
-      totalClicked: campaigns.reduce((s, c) => s + (c.clicked_count || 0), 0),
-      totalFailed: campaigns.reduce((s, c) => s + (c.failed_count || 0), 0),
-      recentCampaigns: [...campaigns].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 10)
-    });
+    return {
+      statusCode: 200,
+      headers,
+      body: JSON.stringify(reports)
+    };
+  } catch (error) {
+    return {
+      statusCode: 500,
+      headers,
+      body: JSON.stringify({ message: 'Erro interno', details: error.message })
+    };
   }
-  if (path === 'history') return jsonResponse(200, await getCollection('campaigns'));
-  if (path.startsWith('campaign/')) {
-    const campaign = await getOne('campaigns', path.split('/')[1]);
-    if (!campaign) return jsonResponse(404, { error: 'Não encontrada' });
-    return jsonResponse(200, { campaign, logs: [] });
-  }
-  return jsonResponse(404, { error: 'Rota não encontrada' });
-}
+};
