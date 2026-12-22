@@ -1,6 +1,5 @@
 const App = { token: null, user: null, currentPage: 'dashboard' };
 
-// Caminhos da Vercel (usando caminhos relativos)
 const API_BASE = '/api/api';
 const AUTH_URL = '/api/auth';
 
@@ -85,11 +84,12 @@ document.getElementById('modal').addEventListener('click', (e) => { if (e.target
 
 const formatNumber = (n) => Number(n || 0).toLocaleString('pt-BR');
 
+// Note que agora usamos ?endpoint= em vez de /
 const loadDashboard = async () => {
   const c = document.getElementById('content');
   c.innerHTML = '<p>Carregando...</p>';
   try {
-    const data = await api(`${API_BASE}/dashboard`);
+    const data = await api(`${API_BASE}?endpoint=dashboard`);
     c.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px;">
       <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Emails Enviados</h3><p style="font-size:32px;font-weight:bold;color:#3498db;">${formatNumber(data.totalEmailsSent)}</p></div>
       <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3 style="color:#666;font-size:14px;">Campanhas</h3><p style="font-size:32px;font-weight:bold;color:#2ecc71;">${formatNumber(data.totalCampaigns)}</p></div>
@@ -103,7 +103,7 @@ const loadCampaigns = async () => {
   const c = document.getElementById('content');
   c.innerHTML = '<p>Carregando...</p>';
   try {
-    await api(`${API_BASE}/campaigns`);
+    await api(`${API_BASE}?endpoint=campaigns`);
     c.innerHTML = `<div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
       <h2>Minhas Campanhas</h2><p style="color:#666;margin:20px 0;">Você ainda não tem campanhas.</p>
       <button onclick="toast('Em desenvolvimento','info')" style="padding:12px 24px;background:#3498db;color:white;border:none;border-radius:5px;cursor:pointer;">Criar Nova Campanha</button>
@@ -117,7 +117,7 @@ const loadTemplates = async () => {
   const c = document.getElementById('content');
   c.innerHTML = '<p>Carregando...</p>';
   try {
-    const data = await api(`${API_BASE}/templates`);
+    const data = await api(`${API_BASE}?endpoint=templates`);
     const html = data.templates.map(t => `<div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><h3>${t.name}</h3><p style="color:#666;">${t.description}</p><button onclick="toast('Em desenvolvimento','info')" style="margin-top:10px;padding:8px 16px;background:#3498db;color:white;border:none;border-radius:5px;cursor:pointer;">Usar Template</button></div>`).join('');
     c.innerHTML = `<h2>Modelos</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;margin-top:20px;">${html}</div>`;
   } catch (err) { c.innerHTML = `<p style="color:red;">Erro: ${err.message}</p>`; }
@@ -127,7 +127,7 @@ const loadContacts = async () => {
   const c = document.getElementById('content');
   c.innerHTML = '<p>Carregando...</p>';
   try {
-    await api(`${API_BASE}/contacts`);
+    await api(`${API_BASE}?endpoint=contacts`);
     c.innerHTML = `<div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
       <h2>Contatos</h2><p style="color:#666;margin:20px 0;">Nenhum contato importado.</p>
       <button onclick="toast('Em desenvolvimento','info')" style="padding:12px 24px;background:#3498db;color:white;border:none;border-radius:5px;cursor:pointer;">Importar Contatos</button>
@@ -139,7 +139,7 @@ const loadReports = async () => {
   const c = document.getElementById('content');
   c.innerHTML = '<p>Carregando...</p>';
   try {
-    const data = await api(`${API_BASE}/reports`);
+    const data = await api(`${API_BASE}?endpoint=reports`);
     c.innerHTML = `<div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
       <h2>Relatórios</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px;margin-top:20px;">
         <div><h3 style="color:#666;font-size:14px;">Enviados</h3><p style="font-size:24px;font-weight:bold;">${formatNumber(data.totalSent)}</p></div>
@@ -155,7 +155,7 @@ const loadIntegrations = async () => {
   const c = document.getElementById('content');
   c.innerHTML = '<p>Carregando...</p>';
   try {
-    const data = await api(`${API_BASE}/integrations`);
+    const data = await api(`${API_BASE}?endpoint=integrations`);
     const html = data.integrations.map(i => `<div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);display:flex;justify-content:space-between;align-items:center;">
       <div><h3>${i.name}</h3><p style="color:#666;">${i.description}</p></div>
       <button onclick="toast('Em desenvolvimento','info')" style="padding:8px 16px;background:${i.active ? '#2ecc71' : '#3498db'};color:white;border:none;border-radius:5px;cursor:pointer;">${i.active ? 'Configurado' : 'Configurar'}</button>
